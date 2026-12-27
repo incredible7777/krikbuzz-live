@@ -1,0 +1,39 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env server/index.js --dev",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "node --test test/*.test.js",
+    "test:load": "node test/fanout.js",
+    "model": "node scripts/model.js"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.8"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/space-grotesk": "^6.0.1",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "flag-icons": "^7.10.0",
+    "helmet": "^9.0.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "redis": "^6.4.0",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.4"
+  },
+  "optionalDependencies": {
+    "node-llama-cpp": "^3.22.5"
+  }
+}
