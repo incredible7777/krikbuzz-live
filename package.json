@@ -12,11 +12,15 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test test/*.test.js",
     "test:load": "node test/fanout.js",
+    "test:ai": "node test/model.js",
+    "test:redis": "node test/redis.js",
+    "format": "prettier --write src server test scripts public/sw.js index.html vite.config.js",
     "model": "node scripts/model.js"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.2.0",
     "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
     "vite": "^7.3.8"
   },
   "dependencies": {
@@ -35,5 +39,10 @@
   },
   "optionalDependencies": {
     "node-llama-cpp": "^3.22.5"
+  },
+  "overrides": {
+    "cmake-js": {
+      "tar": "8.2.2"
+    }
   }
 }
