@@ -1,8 +1,37 @@
 # Krikbuzz Live
 
-[Open the live match](https://krikbuzz-live-production-1b3aca20.up.railway.app/) · [API health](https://krikbuzz-live-production-1b3aca20.up.railway.app/api/health) · [Walkthrough](docs/WALKTHROUGH.md)
+[Open the live match](https://krikbuzz-live-production-1b3aca20.up.railway.app/) · [API health](https://krikbuzz-live-production-1b3aca20.up.railway.app/api/health) · [Architecture](ARCHITECTURE.md) · [Walkthrough](docs/WALKTHROUGH.md) · [Environment example](.env.example)
 
 A mobile-first India vs Australia T20 simulator. One Node process serves the React build, REST API, WebSockets and simulator. SQLite stores the match, sessions, chat and picks. Redis is optional for a second process.
+
+## Test logins
+
+- **Guest** — Open the live match in a private window. Watch the score and ask “Who is the top scorer?” or “Who will win tomorrow?” to see a grounded answer and a refusal.
+- **Fan** — Create a free account with a unique email and an 8–160 character password. No email verification is required. Use the same details to sign back in. Individual accounts let reviewers predict the same over independently.
+- **Admin** — Use the local bootstrap settings in [Match and accounts](#match-and-accounts). The public demo has no shared admin login.
+
+For reproducible automated logins, `npm test` creates `fan@demo.test` with `correct-horse` and `admin@demo.test` with `test-only-secret` in an isolated in-memory database. These are disposable test fixtures only. See [the contract test](test/contract.test.js).
+
+## Feature status
+
+| Area | Status and how to check |
+| --- | --- |
+| M1–M3 | Signup, login, server-side roles, legal-ball scoring, WebSockets and replay are implemented. Run `npm test` and `npm run test:load`. |
+| M4–M5 | Pick a bucket for the upcoming over, watch the leaderboard settle, and post to moderated chat. Contract tests cover duplicates, locking, scoring, abuse and rate limits. |
+| M6 | Railway runs the compact local language model. Inspect `ai` on the match endpoint and `source` on individual balls. A template stays visible if inference fails. |
+| M7 | Responsive layout, connection states, keyboard controls and accessible labels are implemented. Full assistive technology coverage remains unverified. |
+| G1 | The two-hub Redis setup runs on one host with shared local storage. Railway runs a single instance. |
+| G2 | Completed innings have three highlights. Read them at `/api/matches/demo/summaries`. |
+| Bonus | Offline scorecard caching is implemented. Wicket push and voice input depend on browser support and permission. End-to-end delivery and speech recognition have not been verified on every device. |
+
+## AI usage log
+
+| Stage | Tool and contribution | Verification |
+| --- | --- | --- |
+| Development | OpenAI Codex assisted with the React UI, simulator, database, API, WebSockets, AI integration, tests, deployment and documentation. | Contract and scoring tests, browser checks, replay tests and a 50-client load test. |
+| Artwork | The built-in image generator created the stadium background. | [Prompt and asset pipeline](artwork/README.md) |
+| Match data | The simulator supplied opening deliveries and a local model generated their commentary. | [Seed script](scripts/seed-comments.js) and [saved opening history](server/seed.json) |
+| Runtime | Qwen 2.5 0.5B is the local default. Railway uses SmolLM2 135M for commentary, grounded answers, moderation and ordering highlights. | [Allowed answers and fallback logic](server/ai.js) and `npm run test:ai` |
 
 ## Run locally
 
@@ -72,6 +101,8 @@ npm run test:load
 ```
 
 The first command uses isolated databases. The second exercises the configured inference engine. The load test requires a running server, connects 50 clients and verifies every sequence and the reconnect backlog. For a deployed URL set `BASE_URL` to the origin without a trailing path. It times live deliveries after every client has synced. For remote hosts it samples the health endpoint's HTTP Date to estimate clock skew and checks the upper bound against one second. This assumes the HTTP server and app clocks agree. Local runs assume a shared machine clock.
+
+On 27 December 2026, a run against the public Railway URL delivered all 300 updates across 50 clients and six deliveries. Five missed balls replayed in order and matched the HTTP history. The estimated median was 216 ms and the 95th percentile was 230 ms. The maximum including clock uncertainty was bounded at 402 ms in that run. Network conditions and host load can change these results.
 
 To repeat the Redis integration test, run these commands with Docker running.
 
