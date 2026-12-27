@@ -1,10 +1,12 @@
 # Krikbuzz Live
 
+[Open the live match](https://krikbuzz-live-production-1b3aca20.up.railway.app/) · [API health](https://krikbuzz-live-production-1b3aca20.up.railway.app/api/health) · [Walkthrough](docs/WALKTHROUGH.md)
+
 A mobile-first India vs Australia T20 simulator. One Node process serves the React build, REST API, WebSockets and simulator. SQLite stores the match, sessions, chat and picks. Redis is optional for a second process.
 
-## Run on this computer
+## Run locally
 
-The dependencies, production build and model have already been set up in this workspace. Open [localhost:3210](http://localhost:3210). After stopping the server, restart it with `npm start`.
+After setup, open [localhost:3210](http://localhost:3210). Restart with `npm start`.
 
 ### Fresh clone
 
@@ -69,7 +71,7 @@ npm run test:ai
 npm run test:load
 ```
 
-The first command uses isolated databases. The second exercises the configured inference engine. The load test requires a running server, connects 50 clients and verifies every sequence and the reconnect backlog. For a deployed URL set `BASE_URL` to the origin without a trailing path. Timestamp differences use client and server wall clocks, so sync the clocks before comparing latency.
+The first command uses isolated databases. The second exercises the configured inference engine. The load test requires a running server, connects 50 clients and verifies every sequence and the reconnect backlog. For a deployed URL set `BASE_URL` to the origin without a trailing path. It times live deliveries after every client has synced. For remote hosts it samples the health endpoint's HTTP Date to estimate clock skew and checks the upper bound against one second. This assumes the HTTP server and app clocks agree. Local runs assume a shared machine clock.
 
 To repeat the Redis integration test, run these commands with Docker running.
 
@@ -79,7 +81,9 @@ npm run test:redis
 docker stop krikbuzz-redis-test
 ```
 
-## Deploy later
+## Deployment
+
+The live demo runs on Railway as the `krikbuzz-live` service. Its database volume is mounted at `/data`. The service uses `BUNDLE_MODEL=compact` and listens on port 3000. This deployment was made with the Railway CLI. Pushing a new Git commit alone does not update the live app.
 
 Use an always-on Node or container service with WebSocket upgrades, TLS and persistent local disk. Serve the UI and API on one origin. A static-only deployment cannot run the simulator.
 

@@ -7,26 +7,64 @@ const url = (process.env.BASE_URL || 'http://127.0.0.1:3210').replace(/\/$/, '')
 const count = Number(process.env.CLIENTS || 50)
 const size = Number(process.env.BALLS || 6)
 const base = url + '/api/matches/demo'
+
+// HTTP Date is rounded down to a whole second. For a response stamped D,
+// server time at response generation is in [D,D+1000), while the local
+// timestamp is between request start and response arrival. Intersect all
+// these intervals and apply the conservative upper bound to the 1 s test.
+async function clockRange() {
+  if (['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)) {
+    return { low: 0, high: 0 }
+  }
+  let low = -Infinity
+  let high = Infinity
+  for (let i = 0; i < 16; i++) {
+    const sent = Date.now()
+    const response = await fetch(url + '/api/health', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6000),
+    })
+    const received = Date.now()
+    const time = Date.parse(response.headers.get('date'))
+    assert.equal((await response.json()).status, 'ok')
+    assert.ok(Number.isFinite(time), 'Missing HTTP Date header')
+    low = Math.max(low, time - received)
+    high = Math.min(high, time + 1000 - sent)
+  }
+  assert.ok(low <= high, 'Inconsistent clock samples')
+  return { low, high }
+}
+const offset = await clockRange()
 const {
-  matches: [{ seq: start }],
+  matches: [{ seq: cursor }],
 } = await (await fetch(url + '/api/matches')).json()
 const open = (seq) => new WebSocket(url.replace(/^http/, 'ws') + '/ws?matchId=demo&since=' + seq)
-const clients = Array.from({ length: count }, () => ({ ws: open(start), seqs: [] }))
+const clients = Array.from({ length: count }, () => ({
+  ws: open(cursor),
+  seqs: [],
+  latest: cursor,
+}))
 const samples = []
 const deadline = AbortSignal.timeout(35000)
+let start = Infinity
 try {
   await Promise.all(
     clients.map(async (client) => {
       client.ws.on('message', (raw) => {
         const ball = JSON.parse(raw)
-        if (ball.type === 'ball' && client.seqs.length < size) {
+        if (ball.type === 'sync') client.ws.emit('synced')
+        if (ball.type !== 'ball') return
+        assert.equal(ball.seq, client.latest + 1, 'Non-contiguous delivery')
+        client.latest = ball.seq
+        if (ball.seq > start && client.seqs.length < size) {
           samples.push(Date.now() - ball.at)
           client.seqs.push(ball.seq)
         }
       })
-      await once(client.ws, 'open', { signal: deadline })
+      await once(client.ws, 'synced', { signal: deadline })
     }),
   )
+  start = Math.max(...clients.map((c) => c.latest))
   while (!clients.every((c) => c.seqs.length === size))
     await wait(20, undefined, { signal: deadline })
   const expected = Array.from({ length: size }, (_, i) => start + i + 1)
@@ -50,7 +88,9 @@ try {
     replay.close()
   }
   samples.sort((a, b) => a - b)
-  const p = (n) => samples[Math.ceil(n * samples.length) - 1]
+  const p = (n) =>
+    Math.round(samples[Math.ceil(n * samples.length) - 1] + (offset.low + offset.high) / 2)
+  const maxUpperBoundMs = samples.at(-1) + offset.high
   console.log({
     clients: count,
     deliveries: size,
@@ -60,8 +100,13 @@ try {
     medianMs: p(0.5),
     p95Ms: p(0.95),
     maxMs: p(1),
+    clockOffsetRangeMs: offset,
+    maxUpperBoundMs,
   })
-  assert.ok(samples[0] >= 0 && p(1) < 1000, 'Check client/server clock sync and fan-out latency')
+  assert.ok(
+    samples[0] + offset.high >= 0 && maxUpperBoundMs < 1000,
+    'Could not establish sub-second latency',
+  )
 } finally {
   clients.forEach((c) => c.ws.terminate())
 }
