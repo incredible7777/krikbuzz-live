@@ -50,6 +50,7 @@ export function useLive(account) {
       if (done) return
       setStatus(navigator.onLine ? 'Reconnecting' : 'Offline')
       clearTimeout(timer)
+      if (!navigator.onLine) return
       timer = setTimeout(() => (seq ? connect() : start()), Math.min(8000, 500 * 2 ** retry++))
     }
     function refresh() {
@@ -81,7 +82,19 @@ export function useLive(account) {
       socket.onclose = (e) => {
         if (done || socket !== ws) return
         clearTimeout(watchdog)
-        if (!socket.protocol && e.code === 1006 && retry > 2) seq = 0
+        // Keep the last applied cursor across a long outage. Only a server
+        // restored to an older database can make that cursor invalid.
+        if (e.code === 1006 && retry > 2) {
+          request('/api/matches')
+            .then(({ matches }) => {
+              if (!done && socket === ws && matches[0].seq < seq) {
+                seq = 0
+                clearTimeout(timer)
+                start()
+              }
+            })
+            .catch(() => {})
+        }
         later()
       }
       socket.onmessage = (e) => {
@@ -161,10 +174,14 @@ export function useLive(account) {
       }
     }
     function resume() {
-      setAttempt((a) => a + 1)
+      clearTimeout(timer)
+      if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) return
+      if (seq) connect()
+      else start()
     }
     function offline() {
       setStatus('Offline')
+      clearTimeout(timer)
       ws?.close()
     }
     start()

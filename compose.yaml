@@ -1,0 +1,38 @@
+x-app: &app
+  build:
+    context: .
+    args:
+      BUNDLE_MODEL: ${BUNDLE_MODEL:-true}
+  image: krikbuzz-live:local
+  restart: unless-stopped
+  environment:
+    REDIS_URL: redis://redis:6379
+    ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+    LLM_MODEL: ${LLM_MODEL:-}
+    LLM_URL: ${LLM_URL:-}
+    VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+  volumes:
+    - scores:/data
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 12
+  primary:
+    <<: *app
+    ports: ["127.0.0.1:3210:3000"]
+  secondary:
+    <<: *app
+    ports: ["127.0.0.1:3211:3000"]
+
+volumes:
+  scores: {}

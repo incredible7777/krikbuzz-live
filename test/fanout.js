@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const url = (process.env.BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+const url = (process.env.BASE_URL || 'http://127.0.0.1:3210').replace(/\/$/, '')
 const count = Number(process.env.CLIENTS || 50)
 const size = Number(process.env.BALLS || 6)
 const base = url + '/api/matches/demo'
