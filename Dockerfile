@@ -5,7 +5,11 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY scripts/model.js scripts/model.js
 ARG BUNDLE_MODEL=true
-RUN mkdir -p models && if [ "$BUNDLE_MODEL" = "true" ]; then npm run model; fi
+RUN mkdir -p models && case "$BUNDLE_MODEL" in \
+    true) npm run model ;; \
+    compact) npm run model -- --compact ;; \
+    false) echo 'Using external inference' ;; \
+    *) exit 1 ;; esac
 COPY index.html vite.config.js ./
 COPY public public
 COPY src src

@@ -92,6 +92,8 @@ docker run --name krikbuzz -p 127.0.0.1:3210:3000 -v krikbuzz-data:/data krikbuz
 
 The container binds to `0.0.0.0` internally and respects `PORT`. Map a persistent volume writable by the container's `node` user at `/data`. Use `/api/health` as the health check. For a remote provider, build with `--build-arg BUNDLE_MODEL=false` and inject your provider settings at runtime. Keep secrets out of the image and Git.
 
+For a low-memory container, build with `--build-arg BUNDLE_MODEL=compact`. This downloads a checksum-pinned [SmolLM2 135M Instruct quantization](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) of about 112 MB. Test it locally with `npm run model -- --compact`, then set `MODEL_PATH=models/smollm2.gguf` and run `npm run test:ai`. Compact mode retains the scorecard constraints. Expect less reliable moderation on nuanced or multilingual messages.
+
 **Node hosting** uses `npm ci && npm run model && npm run build` followed by `npm start`. Set `HOST=0.0.0.0`, configure `DB_PATH` on the mounted disk, and keep the model available at runtime. Skip the model step if using a hosted LLM. Set `TRUST_PROXY_HOPS` only if the origin is protected by that exact number of trusted reverse proxy hops. Forward the WebSocket upgrade headers. Turn off scale-to-zero and provision enough RAM for inference.
 
 **Two hubs** run with `docker compose up --build`, available locally at ports 3210 and 3211. Both containers must run on the same machine and share the same local volume. The shared transaction prevents two simulator ticks. Redis distributes fan events. Separate machines need a shared database such as Postgres. See the [walkthrough](docs/WALKTHROUGH.md) for scaling trade-offs.
